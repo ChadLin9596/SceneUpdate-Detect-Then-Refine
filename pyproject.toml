@@ -1,0 +1,22 @@
+[build-system]
+requires = [
+  "setuptools>=61",
+  "wheel",
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scene_update"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+license = {file = "LICENSE"}
+authors = [
+  {name = "Chad Lin"},
+  {email = "chad.lin@adelaide.edu.au"}
+]
+urls = { "Homepage" = "https://github.com/ChadLin9596/SceneUpdate-Detect-Then-Refine" }
+requires-python = ">=3.7"
+dependencies = [
+  "numpy",
+]

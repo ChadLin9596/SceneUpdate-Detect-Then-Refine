@@ -1,0 +1,10 @@
+**/__pycache__/*
+**/.DS_Store
+*.pyc
+*.pth
+*.pkl
+*.npy
+*.egg-info/
+**/build/*
+**/.dry/*
+**/.exp/*
