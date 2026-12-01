@@ -1,0 +1,96 @@
+##############################################
+# CONFIGURATION FILE FOR MULTI-GPU TRAINING  #
+##############################################
+
+#############
+# optimizer #
+#############
+
+optimizer:
+    choice: "SGD"
+    lr-rate: 0.1
+    momentum: 0.9
+    weight-decay: 1e-4
+
+scheduler:
+    choice: "cosine"
+    initial-lr: 0.1  # <- same as optimizer / lr-rate
+    final-lr: 0.015
+    total-epochs: 100
+    warmup-epochs: 10
+
+
+########
+# loss #
+########
+
+loss:
+    weights: [0.2, 0.8, 0.2, 0.8]
+
+###########
+# dataset #
+###########
+
+dataset:
+    # data loader options
+    samples_per_epoch: 1500
+    batch-size: 4
+    num-workers: 0
+
+    feat_choice: "xyz"
+
+    # data wrapper options
+    wrapper_choices:
+        - ["soft", "vggt"]
+        # - ["soft", "mapany"]
+        # - ["soft", "depany"]
+        # - ["soft", "colmap"]
+
+    # augmentation options
+    shift_range: [3, 3, 0]
+    rotation_ks: [0, 1, 2, 3]
+
+    # train-pairs-file
+    train-pairs-file: "/<directory>/train.pairs"
+    val-add-pairs-file: "/<directory>/val.add.pairs"
+    val-del-pairs-file: "/<directory>/val.del.pairs"
+
+##############
+# evaluation #
+##############
+
+evaluation:
+    freq: 5
+    batch_size: 2
+    method: "vggt"
+    # method: "mapany"
+    # method: "depany"
+    # method: "colmap"
+
+#########
+# wandb #
+#########
+
+wandb:
+    project: "Scene Change Detect"
+    name: "ME-CPT.vggt"
+
+###############
+# checkpoints #
+###############
+
+checkpoints:
+    output-path: ".dry"
+    save-freq: 0
+    prefix: "ME-CPT.vggt."
+    suffix: ""
+
+########################
+# develop and testing  #
+########################
+
+environment:
+    dry: True
+    verbose: True
+    device: "cuda"
+    seed: 123
