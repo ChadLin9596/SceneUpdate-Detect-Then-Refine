@@ -6,7 +6,7 @@
 
 ### paper
 
-* [arXiv - to be published]()
+* [arXiv](https://arxiv.org/abs/2612.00927)
 
 ### Installation
 
@@ -45,11 +45,14 @@ $ source <directory of virtual environment>/bin/activate
 ### Citation
 
 ```
-@ARTICLE{DetectThenRefine
-    AUTHOR  = {Lin, Chun-Jung and Chin, Tat-Jun and Garg, Sourav and Dayoub, Feras},
-    TITLE   = {Detect Then Refine: Image-Derived Geometry for LiDAR Map Updating},
-    YEAR    = {2026},
-    JOURNAL = {arXiv preprint arXiv:}
+@misc{DetectThenRefine
+    author        = {Lin, Chad and Chin, Tat-Jun and Garg, Sourav and Dayoub, Feras},
+    title         = {Detect Then Refine: Image-Derived Geometry for LiDAR Map Updating},
+    year          = {2026},
+    eprint        = {2612:00927},
+    archivePrefix = {arXiv},
+    primaryClass  = {cd.CV},
+    url           = {https://arxiv.org/abs/2612.00927}
 }
 ```
 
