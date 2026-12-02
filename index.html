@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Detect Then Refine: Image-Derived Geometry for LiDAR Map Updating</title>
+  <meta name="description"
+    content="Updating city-scale LiDAR maps from images: detect 3D changes first, then refine only the changed image-derived geometry with online flow matching.">
+  <meta name="keywords"
+    content="LiDAR map updating, 3D change detection, image-derived geometry, VGGT, MapAnything, flow matching, point cloud refinement, SceneEditedV2">
+  <meta name="author" content="Chad Lin, Tat-Jun Chin, Sourav Garg, Feras Dayoub">
+
+  <!-- Social cards (absolute URLs required by most crawlers) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Detect Then Refine: Image-Derived Geometry for LiDAR Map Updating">
+  <meta property="og:description"
+    content="Detect the change first, then refine only the changed image-derived points against persistent LiDAR context.">
+  <meta property="og:url" content="https://chadlin9596.github.io/SceneUpdate-Detect-Then-Refine/">
+  <meta property="og:image" content="https://chadlin9596.github.io/SceneUpdate-Detect-Then-Refine/medias/fig.first.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Detect Then Refine: Image-Derived Geometry for LiDAR Map Updating">
+  <meta name="twitter:description"
+    content="Detect the change first, then refine only the changed image-derived points against persistent LiDAR context.">
+  <meta name="twitter:image" content="https://chadlin9596.github.io/SceneUpdate-Detect-Then-Refine/medias/fig.first.png">
+
+  <!-- empty tab icon; to use your own, point href at e.g. medias/favicon.png -->
+  <link rel="icon" href="data:,">
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="Academic-project-page-template/static/css/bulma.min.css">
+  <link rel="stylesheet" href="Academic-project-page-template/static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="Academic-project-page-template/static/css/bulma-slider.min.css">
+  <link rel="stylesheet" href="Academic-project-page-template/static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="Academic-project-page-template/static/css/index.css">
+
+  <style>
+    .title-note { font-size: 1.1rem; font-weight: 400; color: #777; }
+    .fig-caption { font-size: 0.95rem; color: #4a4a4a; margin-top: 0.75rem; line-height: 1.5; }
+    .teaser-img { max-width: min(760px, 78vh); width: 100%; display: block; margin: 0 auto; }
+    .yt-video { position: relative; width: 100%; aspect-ratio: 9 / 5; background: #000; border-radius: 6px;
+                overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+    .yt-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+    /* key numbers */
+    .stat { text-align: center; padding: 1.25rem 0.5rem; }
+    .stat .num { font-size: 1.9rem; font-weight: 700; line-height: 1.2; }
+    .stat .num .arrow { color: #2e9e44; }
+    .stat .lbl { font-size: 0.9rem; color: #555; margin-top: 0.35rem; }
+
+    /* answer boxes */
+    .takeaway { border-left: 4px solid #3273dc; background: #f3f7fd; padding: 0.9rem 1.1rem;
+                margin: 1rem 0 1.5rem; border-radius: 0 6px 6px 0; }
+    .pipeline .box { height: 100%; }
+    .pipeline .box.bad  { border-top: 4px solid #d9534f; }
+    .pipeline .box.good { border-top: 4px solid #2e9e44; }
+    .pipeline mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; } /* scroll instead of spilling on narrow screens */
+    .method-card .box { height: 100%; }
+
+    /* paper-style tables */
+    .tbl-wrap { overflow-x: auto; margin: 1.25rem 0 0.5rem; }
+    table.res { border-collapse: collapse; margin: 0 auto; font-size: 0.85rem; white-space: nowrap; }
+    table.res th, table.res td { padding: 0.3rem 0.55rem; text-align: center; border: none; }
+    table.res th:first-child, table.res td:first-child { text-align: left; }
+    table.res thead { border-top: 2px solid #363636; border-bottom: 1px solid #363636; }
+    table.res tbody { border-bottom: 2px solid #363636; }
+    table.res colgroup.grp { border-left: 1px solid #c8c8c8; }
+    table.res tr.group td { font-weight: 600; background: #f5f5f5; border-top: 1px solid #ddd; }
+    table.res tr.hl td { background: #eaf6ec; }
+    table.res td.b::after { content: " \2198"; color: #2e9e44; }
+    table.res td.w::after { content: " \2197"; color: #d9534f; }
+    .tbl-note { font-size: 0.85rem; color: #666; text-align: center; }
+
+    /* figure grids */
+    .grid-wrap { overflow-x: auto; }
+    .img-grid { display: grid; gap: 4px; margin: 0 auto; }
+    .img-grid img { width: 100%; display: block; border-radius: 2px; }
+    .img-grid .hdr { font-size: 0.8rem; font-weight: 600; text-align: center; align-self: end; padding-bottom: 2px; }
+    .img-grid .rowlbl { font-size: 0.8rem; font-weight: 600; align-self: center; text-align: right; padding-right: 6px; }
+    .img-grid .sep { grid-column: 1 / -1; font-weight: 700; font-size: 0.9rem; border-top: 1px solid #ccc;
+                     padding-top: 6px; margin-top: 4px; }
+    .g2 { grid-template-columns: repeat(2, 1fr); }
+    .g4 { grid-template-columns: repeat(4, minmax(110px, 1fr)); min-width: 460px; }
+    .g5l { grid-template-columns: 70px repeat(5, minmax(90px, 1fr)); min-width: 520px; }
+    .g7 { grid-template-columns: repeat(7, minmax(95px, 1fr)); min-width: 690px; }
+
+    /* point-cloud viewer (pcd_viewer.js) */
+    .pcd-canvas { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 72vh; background: #111; border-radius: 6px;
+                  overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+    .pcd-canvas canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    .pcd-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+                   justify-content: center; gap: 0.75rem; color: #ccc; font-size: 0.9rem; text-align: center; }
+    .pcd-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.6rem;
+                    font-size: 0.9rem; }
+    .pcd-viewer:not(.pcd-ready) .pcd-controls { opacity: 0.4; pointer-events: none; }
+    .pcd-frame { flex: 1 1 160px; }
+    .pcd-frame-label { min-width: 6.5em; font-variant-numeric: tabular-nums; }
+    .pcd-size { vertical-align: middle; width: 90px; }
+    .pcd-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 0.35rem 1.5rem;
+                  align-items: center; margin-top: 0.6rem; font-size: 0.9rem; }
+    .pcd-group-label { grid-column: 1 / -1; font-weight: 600; }
+    .pcd-layer-item { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .pcd-layers .checkbox input { margin-right: 0.35rem; vertical-align: middle; }
+    .pcd-layer-mode { min-width: 10.5em; }
+    .pcd-layer-info { color: #888; font-size: 0.8rem; margin-left: 0.3rem; }
+    .pcd-legend { font-size: 0.8rem; margin-top: 0.4rem; }
+    .pcd-legend > div { display: none; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; margin-top: 0.15rem; }
+    .pcd-bar { width: 220px; height: 10px; border-radius: 2px;
+               background: linear-gradient(to right, #0000ff, #00ffff, #00ff00, #ffff00, #ff0000); }
+    .pcd-bar-change { background: linear-gradient(to right, #3a3a3a, #ff4040); }
+    .pcd-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.4rem;
+                  vertical-align: middle; }
+    .pcd-legend-note, .pcd-legend-hint { color: #777; }
+    .pcd-stats { font-size: 0.8rem; color: #666; margin-top: 0.25rem; }
+
+    /* Wide screens: visual blocks (video, 3D viewer, result figures) grow wider than the 960 px text column,
+       centred on the page; text stays in the column so lines remain readable. Kept last so it wins over the
+       rules above. --w is each block's width. */
+    @media (min-width: 1100px) {
+      .wide-block { --w: min(1500px, 94vw); width: var(--w); margin-left: calc(50% - var(--w) / 2); margin-right: 0; }
+      .wide-block.is-medium { --w: min(1200px, 94vw); }
+      .yt-video.wide-block { --w: min(1500px, 94vw, 144vh); } /* 9:5 video stays within 80% of the screen height */
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script defer src="Academic-project-page-template/static/js/fontawesome.all.min.js"></script>
+  <script src="Academic-project-page-template/static/js/bulma-carousel.min.js"></script>
+  <script src="Academic-project-page-template/static/js/bulma-slider.min.js"></script>
+  <script src="Academic-project-page-template/static/js/index.js"></script>
+  <script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] } };</script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+
+<body>
+
+  <!-- index.js expects these two elements to exist -->
+  <button class="scroll-to-top" onclick="scrollToTop()" title="Scroll to top" aria-label="Scroll to top">
+    <i class="fas fa-chevron-up"></i>
+  </button>
+
+  <div class="more-works-container">
+    <button class="more-works-btn" onclick="toggleMoreWorks()" title="Related work">
+      <i class="fas fa-flask"></i> More Works <i class="fas fa-chevron-down dropdown-arrow"></i>
+    </button>
+    <div class="more-works-dropdown" id="moreWorksDropdown">
+      <div class="dropdown-header">
+        <h4>Related Work</h4>
+        <button class="close-btn" onclick="toggleMoreWorks()"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="works-list">
+        <a href="https://chadlin9596.github.io/ScenePoint-ETK/" class="work-item" target="_blank">
+          <div class="work-info">
+            <h5>SceneEdited: A City-Scale Benchmark for 3D HD Map Updating via Image-Guided Change Detection</h5>
+            <p>Defines image-guided LiDAR map updating and the benchmark this work extends.</p>
+            <span class="work-venue">WACV 2026</span>
+          </div>
+          <i class="fas fa-external-link-alt"></i>
+        </a>
+        <a href="https://github.com/ChadLin9596/Robust-SceneChange-Detection" class="work-item" target="_blank">
+          <div class="work-info">
+            <h5>Robust Scene Change Detection Using Visual Foundation Models and Cross-Attention Mechanisms</h5>
+            <p>Image-pair change detection robust to viewpoint, lighting and seasonal variation.</p>
+            <span class="work-venue">ICRA 2025</span>
+          </div>
+          <i class="fas fa-external-link-alt"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== Title ===================== -->
+  <section class="hero">
+    <div class="hero-body">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column has-text-centered">
+
+            <h1 class="title is-1 publication-title">
+              Detect Then Refine: Image-Derived Geometry for LiDAR Map Updating
+            </h1>
+
+            <div class="is-size-5 publication-authors">
+              <span class="author-block">
+                <a href="https://scholar.google.com/citations?user=UW6MrxsAAAAJ&hl=en" target="_blank">Chad Lin</a><sup>1</sup>,
+              </span>
+              <span class="author-block">
+                <a href="https://scholar.google.co.in/citations?user=oVS3HHIAAAAJ&hl=en" target="_blank">Tat-Jun Chin</a><sup>1</sup>,
+              </span>
+              <span class="author-block">
+                <a href="https://scholar.google.ca/citations?user=WyqGF10AAAAJ&hl=en" target="_blank">Sourav Garg</a><sup>2</sup>,
+              </span>
+              <span class="author-block">
+                <a href="https://scholar.google.com/citations?user=Lzs8CuEAAAAJ&hl=en" target="_blank">Feras Dayoub</a><sup>1</sup>
+              </span>
+            </div>
+
+            <div class="is-size-6 publication-authors">
+              <span class="author-block"><sup>1</sup>Australian Institute for Machine Learning (AIML), Adelaide University, Australia</span><br>
+              <span class="author-block"><sup>2</sup>Robotics Research Center, IIIT-Hyderabad, India</span>
+            </div>
+
+            <div class="column has-text-centered">
+              <div class="publication-links">
+                <span class="link-block">
+                  <a href="https://arxiv.org/pdf/2612.00927" target="_blank" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Paper</span>
+                  </a>
+                </span>
+                <span class="link-block">
+                  <a href="https://arxiv.org/abs/2612.00927" target="_blank" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="ai ai-arxiv"></i></span><span>arXiv</span>
+                  </a>
+                </span>
+                <span class="link-block">
+                  <a href="https://github.com/ChadLin9596/SceneUpdate-Detect-Then-Refine" target="_blank" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fab fa-github"></i></span><span>Code</span>
+                  </a>
+                </span>
+                <span class="link-block">
+                  <a href="#video" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-video"></i></span><span>Video</span>
+                  </a>
+                </span>
+                <span class="link-block">
+                  <a href="#pointcloud" class="external-link button is-normal is-rounded is-dark">
+                    <span class="icon"><i class="fas fa-cube"></i></span><span>3D Viewer</span>
+                  </a>
+                </span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Teaser ===================== -->
+  <section class="hero teaser">
+    <div class="container is-max-desktop">
+      <div class="hero-body">
+        <img class="teaser-img" src="medias/fig.first.png"
+          alt="Current images, outdated LiDAR map, and image-derived point clouds refined by Refine-Then-Detect vs. Detect-Then-Refine">
+        <p class="fig-caption has-text-centered">
+          <b>Why detect before refining?</b> The outdated LiDAR map (bottom left) lacks the building surface that the
+          current images show (top left). Refining the complete image reconstruction (top right) against it creates
+          invalid correspondences with obsolete geometry (middle right). We first localize the change, then refine
+          only its image-derived points, using the persistent LiDAR surroundings as an indirect metric reference
+          (bottom right).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Abstract ===================== -->
+  <section class="section hero is-light">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered has-text-centered">
+        <div class="column is-four-fifths">
+          <h2 class="title is-3">Abstract</h2>
+          <div class="content has-text-justified">
+            <p>
+              City-scale LiDAR point-cloud maps are widely deployed in autonomous driving and urban planning, yet they
+              decay as the world changes. Buildings are constructed, demolished, or remodeled. Keeping them current by
+              re-surveying with LiDAR is accurate but costly, and thus updates occur only at low frequency. Cameras
+              offer a complementary, high-frequency signal: 2D images are cheap and ubiquitous, and feed-forward
+              image-to-3D predictors have advanced rapidly, making image-derived geometry an increasingly viable proxy
+              for LiDAR, though still a noisier one. We frame camera-driven map maintenance as coupled change detection
+              and change-object refinement, which raises an ordering question: refine image-derived points to
+              LiDAR-grade quality and then detect change, or detect change first and refine the changed region only? We
+              first characterize the gap between image-derived and LiDAR geometry, separating absolute pose error from
+              relative shape error, and show that refinement is needed for existing image-derived geometry methods. We
+              then compare optimization-based and learned refinement of the change-object points isolated by 3D change
+              detection. We present the first systematic evaluation of image-derived geometry for LiDAR map updating,
+              benchmarking on the SceneEditedV2 dataset, where our refinement reduces both P<sub>95</sub> absolute
+              error and relative shape error on VGGT-derived geometry from 1.521&nbsp;m to 1.231&nbsp;m and from
+              0.530&nbsp;m to 0.313&nbsp;m, respectively.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Video ===================== -->
+  <section class="section" id="video">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Video</h2>
+      <!-- YouTube embed: autoplays muted (browsers only allow muted autoplay) and loops (loop needs playlist=<same id>) -->
+      <div class="yt-video wide-block">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/_sPOA7S9RrY?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=_sPOA7S9RrY&amp;playsinline=1&amp;rel=0"
+          title="Detect Then Refine: Image-Derived Geometry for LiDAR Map Updating"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"></iframe>
+      </div>
+      <p class="fig-caption has-text-centered">
+        Why detect the change before refining it? And how can flow matching refine a building that the outdated LiDAR
+        map has never seen?
+      </p>
+    </div>
+  </section>
+
+  <!-- ===================== Point-cloud viewer (pcd_viewer.js) ===================== -->
+  <section class="section" id="pointcloud">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Interactive Point Cloud
+        <span class="title-note">(a few frames of points from above)</span></h2>
+
+      <div class="pcd-viewer wide-block">
+        <div class="pcd-canvas">
+          <div class="pcd-overlay">
+            <button class="button is-light is-rounded pcd-load">
+              <span class="icon"><i class="fas fa-cube"></i></span><span class="pcd-load-text">Load point clouds</span>
+            </button>
+            <p class="pcd-status">Drag to rotate &middot; right-drag to pan &middot; scroll to zoom</p>
+          </div>
+        </div>
+
+        <!-- each layer downloads when "Load" is pressed (if ticked) or the first time it is ticked -->
+        <div class="pcd-layers">
+          <span class="pcd-group-label">Layers</span>
+          <!-- data-mode = default colouring: solid (layer colour), rgb, z, change, cam. Earlier layers are drawn on top
+               where two layers have identical points, so keep Outdated LiDAR before Updated LiDAR. -->
+          <label class="checkbox"><input type="checkbox" class="pcd-layer" data-src="medias/out.lid.pcd" data-mb="19"
+              data-color="#5b9bd5" data-mode="solid" checked>Outdated LiDAR<span class="pcd-layer-info"></span></label>
+          <label class="checkbox"><input type="checkbox" class="pcd-layer" data-src="medias/upd.bef.img.pcd" data-mb="40"
+              data-color="#c86dd7" data-mode="solid" checked>VGGT (w/o refinement)<span class="pcd-layer-info"></span></label>
+          <label class="checkbox"><input type="checkbox" class="pcd-layer" data-src="medias/upd.aft.img.pcd" data-mb="40"
+              data-color="#4fc08d" data-mode="solid">VGGT (w/ refinement)<span class="pcd-layer-info"></span></label>
+          <label class="checkbox"><input type="checkbox" class="pcd-layer" data-src="medias/upd.lid.pcd" data-mb="24"
+              data-color="#f0b23a" data-mode="solid">Updated LiDAR (GT)<span class="pcd-layer-info"></span></label>
+        </div>
+
+        <div class="pcd-controls">
+          <div class="select is-small pcd-needs-cam">
+            <select class="pcd-show" aria-label="Frames shown">
+              <option value="all">All frames (merged)</option>
+              <option value="one">Single frame</option>
+              <option value="upto">Frames 0 &hellip; k</option>
+            </select>
+          </div>
+          <button class="button is-small pcd-play pcd-needs-cam" title="Play through the frames">&#9654;</button>
+          <input class="pcd-frame pcd-needs-cam" type="range" min="0" max="29" value="0" step="1" aria-label="Camera frame">
+          <span class="pcd-frame-label pcd-needs-cam">all frames</span>
+          <label>Point size <input class="pcd-size" type="range" min="1" max="20" value="5" aria-label="Point size (cm)"></label>
+          <button class="button is-small pcd-reset">Reset view</button>
+        </div>
+
+        <div class="pcd-legend">
+          <div class="pcd-legend-change">
+            <span>change probability 0</span><span class="pcd-bar pcd-bar-change"></span><span>1</span>
+            <span class="pcd-legend-hint">predicted by ME-CPT (VGGT); points without a change map are dimmed</span>
+          </div>
+          <div class="pcd-legend-z">
+            <span>height</span><span class="pcd-z-min">low</span><span class="pcd-bar"></span><span class="pcd-z-max">high</span>
+          </div>
+          <div class="pcd-legend-cam">
+            <span>camera 0</span><span class="pcd-bar"></span><span class="pcd-legend-max">12</span>
+            <span class="pcd-legend-note"></span>
+          </div>
+        </div>
+        <p class="pcd-stats"></p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================== Highlights ===================== -->
+  <section class="section hero is-light">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Highlights</h2>
+
+      <div class="columns is-centered">
+        <div class="column is-4">
+          <div class="box stat">
+            <div class="num">1.521 <span class="arrow">&rarr;</span> 1.231 m</div>
+            <div class="lbl">VGGT P<sub>95</sub> absolute error (&minus;19%)</div>
+          </div>
+        </div>
+        <div class="column is-4">
+          <div class="box stat">
+            <div class="num">0.530 <span class="arrow">&rarr;</span> 0.313 m</div>
+            <div class="lbl">VGGT P<sub>95</sub> relative shape error (&minus;41%)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <ul>
+          <li><b>SceneEditedV2</b>: we extend
+            <a href="https://chadlin9596.github.io/ScenePoint-ETK/" target="_blank">SceneEdited</a> into a
+            building-surface-focused benchmark with refinement supervision.</li>
+          <li><b>Map quality is a distribution, not one number.</b> Nearest-neighbour scores (CD, MHD, MPD) rank
+            COLMAP best even though its surfaces are shattered. We report absolute and relative error as percentiles for
+            <a href="https://colmap.github.io/" target="_blank">COLMAP</a>,
+            <a href="https://arxiv.org/abs/2511.10647" target="_blank">Depth Anything 3</a>,
+            <a href="https://vgg-t.github.io/" target="_blank">VGGT</a> and
+            <a href="https://map-anything.github.io/" target="_blank">MapAnything</a>; their curves cross, so no single
+            average ranks them.</li>
+          <li><b>Simple online flow matching</b> refines image-derived geometry toward the LiDAR map, trained per scene
+            in ~10&nbsp;s with ~30&nbsp;s of inference.</li>
+          <li><b>Detect, then refine</b>: the order matters. Refining the whole scene first makes the geometry worse;
+            detecting the change first lets refinement improve it.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Method ===================== -->
+  <section class="section" id="method">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Method</h2>
+
+      <h3 class="title is-4">The ordering question</h3>
+      <p>
+        Refining image-derived geometry against an outdated map is not a standard registration problem: the new
+        building surface exists in the images but not in the map, so its points have no true counterpart. Change
+        detection and refinement therefore have to be ordered.
+      </p>
+
+      <div class="columns pipeline" style="margin-top: 1rem;">
+        <div class="column">
+          <div class="box bad">
+            <h4 class="title is-5">Refine &rarr; Detect</h4>
+            \[
+            \begin{aligned}
+              P_{\text{curr}}^{\mathcal{I}} &= \texttt{ImgTo3DPredictor}\ \!\bigl( \mathcal{I}_{\text{curr}} \bigr)\\
+              \hat{P}_{\text{curr}}^{\mathcal{I}} &= \texttt{Refinement}\ \!\bigl( P_{\text{out}}, P_{\text{curr}}^{\mathcal{I}} \bigr)\\
+              C_{\text{curr}} &= \texttt{ChangeDetect}\ \!\bigl(P_{\text{out}}, \hat{P}_{\text{curr}}^{\mathcal{I}} \bigr)\\
+              \hat{P}_{\text{curr}}^{\mathcal{I}, C} &\leftarrow \hat{P}_{\text{curr}}^{\mathcal{I}}, C_{\text{curr}}
+            \end{aligned}
+            \]
+          </div>
+        </div>
+        <div class="column">
+          <div class="box good">
+            <h4 class="title is-5">Detect &rarr; Refine (ours)</h4>
+            \[
+            \begin{aligned}
+              P_{\text{curr}}^{\mathcal{I}} &= \texttt{ImgTo3DPredictor}\ \!\bigl( \mathcal{I}_{\text{curr}} \bigr)\\
+              C_{\text{curr}} &= \texttt{ChangeDetect}\ \!\bigl(P_{\text{out}}, P_{\text{curr}}^{\mathcal{I}}\bigr)\\
+              \hat{P}_{\text{upd}} &= P_{\text{out}} + \texttt{COLMAP}\ \!\bigl(\mathcal{I}_{\text{curr}}, C_{\text{curr}}\bigr)\\
+              \hat{P}_{\text{curr}}^{\mathcal{I}} &= \texttt{Refinement}\ \!\bigl( \hat{P}_{\text{upd}}, P_{\text{curr}}^{\mathcal{I}} \bigr)\\
+              \hat{P}_{\text{curr}}^{\mathcal{I}, C} &\leftarrow \hat{P}_{\text{curr}}^{\mathcal{I}}, C_{\text{curr}}
+            \end{aligned}
+            \]
+          </div>
+        </div>
+      </div>
+
+      <h3 class="title is-4" style="margin-top: 2rem;">Context-guided refinement</h3>
+      <p>We compare three refiners. Each one can optionally take the change map.</p>
+
+      <div class="columns method-card has-text-centered" style="margin-top: 1rem;">
+        <div class="column">
+          <div class="box">
+            <h4 class="title is-5">ICP</h4>
+            <p>Rigid transformation</p>
+          </div>
+        </div>
+        <div class="column">
+          <div class="box">
+            <h4 class="title is-5">Graph optimization</h4>
+            <p>Soft transformation</p>
+          </div>
+        </div>
+        <div class="column">
+          <div class="box">
+            <h4 class="title is-5">Online flow matching</h4>
+            <p>Generative flow field</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="has-text-centered" style="margin-top: 1rem;">
+        <img src="medias/fig.sec.3.flow_match.png" alt="Flow-matching network: 4-layer MLP with residual connection"
+          style="max-width: 640px; width: 100%;">
+        <p class="fig-caption">Online flow-matching network: a 4-layer MLP takes \((t, x)\) and predicts a residual
+          displacement for each image-derived point.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Results ===================== -->
+  <section class="section" id="results">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Results</h2>
+
+      <!-- Q1 -->
+      <h3 class="title is-4">Is current image-derived geometry accurate enough for map updating?</h3>
+      <div class="takeaway">
+        <b>No.</b> COLMAP scores best on nearest-neighbour metrics, yet its surfaces are shattered. VGGT has the
+        smallest fraction of large absolute errors but larger relative errors. MapAny has the smallest fraction of
+        large relative errors, but its absolute error is consistently higher than VGGT's. Most percentile curves cross,
+        so no single average-based number ranks these methods.
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="res">
+          <colgroup><col></colgroup>
+          <colgroup span="3" class="grp"></colgroup>
+          <colgroup span="3" class="grp"></colgroup>
+          <colgroup span="3" class="grp"></colgroup>
+          <thead>
+            <tr>
+              <th rowspan="2">Method</th>
+              <th colspan="3">Nearest-neighbour</th>
+              <th colspan="3">Abs. Err.</th>
+              <th colspan="3">Rel. Err.</th>
+            </tr>
+            <tr>
+              <th>CD&darr;</th><th>MHD&darr;</th><th>MPD&darr;</th>
+              <th>P<sub>50</sub>&darr;</th><th>P<sub>85</sub>&darr;</th><th>P<sub>95</sub>&darr;</th>
+              <th>P<sub>50</sub>&darr;</th><th>P<sub>85</sub>&darr;</th><th>P<sub>95</sub>&darr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>DepAny</td><td>5.472</td><td>1.301</td><td>0.732</td><td>1.066</td><td>4.613</td><td>9.364</td><td>1.053</td><td>2.940</td><td>4.036</td></tr>
+            <tr><td>COLMAP</td><td><b>1.004</b></td><td><b>0.293</b></td><td><b>0.135</b></td><td><b>0.271</b></td><td>2.217</td><td>7.703</td><td><b>0.036</b></td><td><b>0.110</b></td><td>0.376</td></tr>
+            <tr><td>VGGT</td><td>1.182</td><td>0.445</td><td>0.262</td><td>0.662</td><td><b>2.055</b></td><td><b>5.290</b></td><td>0.051</td><td>0.237</td><td>0.696</td></tr>
+            <tr><td>MapAny</td><td>2.152</td><td>0.690</td><td>0.481</td><td>1.023</td><td>2.913</td><td>6.427</td><td>0.087</td><td>0.209</td><td><b>0.332</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tbl-note">Metric comparison of image-derived geometry (metres). CD / MHD / MPD use nearest-neighbour
+        pairs. P<sub>N</sub> is the maximum distance over the best N% of fixed, occlusion-filtered pixel pairs.</p>
+
+      <div class="img-grid g2 wide-block is-medium" style="margin-top: 1.5rem;">
+        <div class="hdr">Abs. Err. (10% Res.)</div><div class="hdr">Rel. Err. (10% Res.)</div>
+        <img loading="lazy" src="medias/fig.val_dist_percentile.abs_0_1.png" alt="Absolute error per percentile, 10% resolution">
+        <img loading="lazy" src="medias/fig.val_dist_percentile.rel_0_1.png" alt="Relative error per percentile, 10% resolution">
+        <div class="hdr">Abs. Err. (100% Res.)</div><div class="hdr">Rel. Err. (100% Res.)</div>
+        <img loading="lazy" src="medias/fig.val_dist_percentile.abs_1_0.png" alt="Absolute error per percentile, full resolution">
+        <img loading="lazy" src="medias/fig.val_dist_percentile.rel_1_0.png" alt="Relative error per percentile, full resolution">
+      </div>
+
+      <div class="grid-wrap wide-block is-medium" style="margin-top: 1rem;">
+        <div class="img-grid g5l">
+          <div></div>
+          <div class="hdr">LiDAR</div><div class="hdr">DepAny</div><div class="hdr">COLMAP</div><div class="hdr">VGGT</div><div class="hdr">MapAny</div>
+          <div class="rowlbl">RGB</div>
+          <img loading="lazy" src="medias/fig.val_dist_percentile.lidar.rgb.m.png" alt="LiDAR, RGB">
+          <img loading="lazy" src="medias/fig.val_dist_percentile.depany.rgb.m.png" alt="DepAny, RGB">
+          <img loading="lazy" src="medias/fig.val_dist_percentile.colmap.rgb.m.png" alt="COLMAP, RGB">
+          <img loading="lazy" src="medias/fig.val_dist_percentile.vggt.rgb.m.png" alt="VGGT, RGB">
+          <img loading="lazy" src="medias/fig.val_dist_percentile.mapany.rgb.m.png" alt="MapAny, RGB">
+          <div class="rowlbl">Abs. Err.</div>
+          <img loading="lazy" src="medias/fig.val_dist_percentile.lidar.error.m.png" alt="LiDAR, absolute error">
+          <img loading="lazy" src="medias/fig.val_dist_percentile.depany.error.m.png" alt="DepAny, absolute error">
+          <img loading="lazy" src="medias/fig.val_dist_percentile.colmap.error.m.png" alt="COLMAP, absolute error">
+          <img loading="lazy" src="medias/fig.val_dist_percentile.vggt.error.m.png" alt="VGGT, absolute error">
+          <img loading="lazy" src="medias/fig.val_dist_percentile.mapany.error.m.png" alt="MapAny, absolute error">
+        </div>
+      </div>
+      <p class="fig-caption">Top: error per percentile, averaged over the validation set. Bottom: one validation scene
+        rendered with RGB colour and with per-point absolute error (without occlusion filtering).</p>
+
+      <!-- Q2 -->
+      <h3 class="title is-4" style="margin-top: 3rem;">Does detecting the change before refinement matter?</h3>
+      <div class="takeaway">
+        <b>Yes.</b> Refining the whole scene (<i>No CD Map</i>) makes VGGT worse on every metric, with every refiner.
+        With a change map predicted by ME-CPT, ICP and flow matching reduce VGGT's P<sub>85</sub> and P<sub>95</sub>
+        errors (absolute and relative), and every refiner reduces MapAny's absolute error.
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="res">
+          <colgroup><col></colgroup>
+          <colgroup span="3" class="grp"></colgroup>
+          <colgroup span="3" class="grp"></colgroup>
+          <colgroup span="3" class="grp"></colgroup>
+          <colgroup span="3" class="grp"></colgroup>
+          <thead>
+            <tr><th rowspan="3">Method</th><th colspan="6">VGGT</th><th colspan="6">MapAny</th></tr>
+            <tr><th colspan="3">Abs. Err.</th><th colspan="3">Rel. Err.</th><th colspan="3">Abs. Err.</th><th colspan="3">Rel. Err.</th></tr>
+            <tr>
+              <th>P<sub>50</sub>&darr;</th><th>P<sub>85</sub>&darr;</th><th>P<sub>95</sub>&darr;</th>
+              <th>P<sub>50</sub>&darr;</th><th>P<sub>85</sub>&darr;</th><th>P<sub>95</sub>&darr;</th>
+              <th>P<sub>50</sub>&darr;</th><th>P<sub>85</sub>&darr;</th><th>P<sub>95</sub>&darr;</th>
+              <th>P<sub>50</sub>&darr;</th><th>P<sub>85</sub>&darr;</th><th>P<sub>95</sub>&darr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>w/o refinement</td>
+              <td>0.359</td><td>0.780</td><td>1.521</td><td><b>0.050</b></td><td>0.241</td><td>0.530</td>
+              <td>1.076</td><td>1.493</td><td>2.192</td><td>0.087</td><td>0.190</td><td><b>0.274</b></td></tr>
+
+            <tr class="group"><td colspan="13">No CD Map (Refine &rarr; Detect)</td></tr>
+            <tr><td>&nbsp;&nbsp;+ ICP</td>
+              <td class="w">0.541</td><td class="w">0.955</td><td class="w">1.653</td><td class="w">0.153</td><td class="w">0.325</td><td class="w">0.539</td>
+              <td class="b">0.908</td><td class="b">1.403</td><td class="b">2.096</td><td class="w">0.186</td><td class="w">0.415</td><td class="w">0.589</td></tr>
+            <tr><td>&nbsp;&nbsp;+ graph</td>
+              <td class="w">0.496</td><td class="w">1.204</td><td class="w">2.082</td><td class="w">0.065</td><td class="w">0.321</td><td class="w">0.609</td>
+              <td class="w">1.124</td><td class="w">1.761</td><td class="w">2.657</td><td class="w">0.097</td><td class="w">0.254</td><td class="w">0.441</td></tr>
+            <tr><td>&nbsp;&nbsp;+ flow match</td>
+              <td class="w">0.656</td><td class="w">1.162</td><td class="w">1.911</td><td class="w">0.073</td><td class="w">0.322</td><td class="w">0.685</td>
+              <td class="w">1.109</td><td class="w">1.763</td><td class="w">2.571</td><td class="w">0.120</td><td class="w">0.431</td><td class="w">0.953</td></tr>
+
+            <tr class="group"><td colspan="13">CD Map by (ME-CPT, VGGT)</td></tr>
+            <tr><td>&nbsp;&nbsp;+ ICP</td>
+              <td class="w">0.368</td><td class="b">0.743</td><td class="b">1.458</td><td class="w">0.086</td><td class="b">0.237</td><td class="b">0.437</td>
+              <td class="b">0.691</td><td class="b">1.109</td><td class="b">1.812</td><td class="w">0.117</td><td class="w">0.282</td><td class="w">0.436</td></tr>
+            <tr><td>&nbsp;&nbsp;+ graph</td>
+              <td class="w">0.381</td><td class="w">0.895</td><td class="w">1.670</td><td class="w">0.061</td><td class="w">0.253</td><td class="w">0.550</td>
+              <td class="b">0.817</td><td class="b">1.273</td><td class="b">2.114</td><td class="b">0.073</td><td class="w">0.254</td><td class="w">0.556</td></tr>
+            <tr class="hl"><td>&nbsp;&nbsp;+ flow match</td>
+              <td class="b">0.262</td><td class="b">0.563</td><td class="b">1.231</td><td class="w">0.057</td><td class="b">0.148</td><td class="b">0.313</td>
+              <td class="b">0.544</td><td class="b">0.924</td><td class="b">1.567</td><td class="w">0.093</td><td class="w">0.209</td><td class="w">0.313</td></tr>
+
+            <tr class="group"><td colspan="13">CD Map by (ME-CPT, MapAny)</td></tr>
+            <tr><td>&nbsp;&nbsp;+ ICP</td>
+              <td class="w">0.375</td><td class="b">0.720</td><td class="b">1.437</td><td class="w">0.092</td><td class="w">0.245</td><td class="b">0.442</td>
+              <td class="b">0.705</td><td class="b">1.147</td><td class="b">1.830</td><td class="w">0.131</td><td class="w">0.296</td><td class="w">0.436</td></tr>
+            <tr><td>&nbsp;&nbsp;+ graph</td>
+              <td class="b">0.343</td><td class="w">0.839</td><td class="w">1.630</td><td class="w">0.065</td><td class="w">0.253</td><td class="w">0.574</td>
+              <td class="b">0.900</td><td class="b">1.401</td><td class="w">2.254</td><td class="b">0.086</td><td class="w">0.314</td><td class="w">0.673</td></tr>
+            <tr><td>&nbsp;&nbsp;+ flow match</td>
+              <td class="b">0.272</td><td class="b">0.558</td><td class="b">1.218</td><td class="w">0.057</td><td class="b">0.163</td><td class="b">0.347</td>
+              <td class="b">0.559</td><td class="b">0.953</td><td class="b">1.631</td><td class="w">0.092</td><td class="w">0.210</td><td class="w">0.342</td></tr>
+
+            <tr class="group"><td colspan="13">GT CD Map (oracle)</td></tr>
+            <tr><td>&nbsp;&nbsp;+ ICP</td>
+              <td class="b">0.350</td><td class="b">0.686</td><td class="b">1.405</td><td class="w">0.078</td><td class="b">0.208</td><td class="b">0.395</td>
+              <td class="b">0.660</td><td class="b">1.067</td><td class="b">1.758</td><td class="w">0.111</td><td class="w">0.243</td><td class="w">0.339</td></tr>
+            <tr><td>&nbsp;&nbsp;+ graph</td>
+              <td class="b">0.308</td><td class="b">0.660</td><td class="b">1.410</td><td class="w">0.056</td><td class="b">0.185</td><td class="b">0.379</td>
+              <td class="b">0.809</td><td class="b">1.164</td><td class="b">1.936</td><td class="b"><b>0.061</b></td><td class="b"><b>0.185</b></td><td class="w">0.351</td></tr>
+            <tr><td>&nbsp;&nbsp;+ flow match</td>
+              <td class="b"><b>0.250</b></td><td class="b"><b>0.520</b></td><td class="b"><b>1.186</b></td><td class="w">0.056</td><td class="b"><b>0.146</b></td><td class="b"><b>0.310</b></td>
+              <td class="b"><b>0.529</b></td><td class="b"><b>0.886</b></td><td class="b"><b>1.534</b></td><td class="w">0.091</td><td class="w">0.205</td><td class="w">0.296</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tbl-note">Errors on change objects in the SceneEditedV2 test set (metres).
+        <span style="color:#2e9e44">&#8600;</span>&nbsp;/&nbsp;<span style="color:#d9534f">&#8599;</span> mean better / worse
+        than without refinement. The highlighted row is the setting quoted in the abstract.</p>
+
+      <!-- Q3 -->
+      <h3 class="title is-4" style="margin-top: 3rem;">Which refinement method is best?</h3>
+      <div class="takeaway">
+        <b>Online flow matching.</b> It has the lowest P<sub>95</sub> errors of the three refiners for both VGGT and
+        MapAny, with either predicted change map. VGGT refined by flow matching is the best combination: it has the
+        lowest absolute error and acceptable relative shape precision.
+      </div>
+
+      <div class="grid-wrap wide-block">
+        <div class="img-grid g7">
+          <div class="hdr">RGB + CD</div><div class="hdr">Outdated LiDAR</div><div class="hdr">VGGT</div>
+          <div class="hdr">Refined by ICP</div><div class="hdr">Refined by graph</div><div class="hdr">Refined by flow</div><div class="hdr">GT</div>
+
+          <img loading="lazy" src="medias/fig.test_visual.1.1.rgb.png" alt="Scene 1: RGB with predicted change mask">
+          <img loading="lazy" src="medias/fig.test_visual.1.1.lid.out.png" alt="Scene 1: outdated LiDAR">
+          <img loading="lazy" src="medias/fig.test_visual.1.1.vggt.bef.m.png" alt="Scene 1: VGGT">
+          <img loading="lazy" src="medias/fig.test_visual.1.1.vggt.icp.cd-vggt.m.png" alt="Scene 1: refined by ICP">
+          <img loading="lazy" src="medias/fig.test_visual.1.1.vggt.graph.cd-vggt.m.png" alt="Scene 1: refined by graph">
+          <img loading="lazy" src="medias/fig.test_visual.1.1.vggt.flow.cd-vggt.m.png" alt="Scene 1: refined by flow matching">
+          <img loading="lazy" src="medias/fig.test_visual.1.1.lid.upd.m.png" alt="Scene 1: ground truth">
+
+          <img loading="lazy" src="medias/fig.test_visual.1.2.rgb.png" alt="Scene 2: RGB with predicted change mask">
+          <img loading="lazy" src="medias/fig.test_visual.1.2.lid.out.png" alt="Scene 2: outdated LiDAR">
+          <img loading="lazy" src="medias/fig.test_visual.1.2.vggt.bef.png" alt="Scene 2: VGGT">
+          <img loading="lazy" src="medias/fig.test_visual.1.2.vggt.icp.cd-vggt.png" alt="Scene 2: refined by ICP">
+          <img loading="lazy" src="medias/fig.test_visual.1.2.vggt.graph.cd-vggt.png" alt="Scene 2: refined by graph">
+          <img loading="lazy" src="medias/fig.test_visual.1.2.vggt.flow.cd-vggt.png" alt="Scene 2: refined by flow matching">
+          <img loading="lazy" src="medias/fig.test_visual.1.2.lid.upd.png" alt="Scene 2: ground truth">
+        </div>
+      </div>
+      <p class="fig-caption">Qualitative results across refiners. Column 1 shows the change masks predicted by
+        ME-CPT (VGGT). The white points in columns 3&ndash;6 are the VGGT points inside that mask, and the white points
+        in the last column are the ground-truth change-object points.</p>
+
+      <div class="grid-wrap wide-block is-medium" style="margin-top: 1.5rem;">
+        <div class="img-grid g4">
+          <div class="hdr">Outdated LiDAR</div><div class="hdr">GT</div><div class="hdr">RGB Img.</div><div class="hdr">CD Map (ME-CPT, VGGT)</div>
+          <img loading="lazy" src="medias/fig.test_visual.2.lid.out.png" alt="Outdated LiDAR">
+          <img loading="lazy" src="medias/fig.test_visual.2.lidar.upd.m.png" alt="Ground truth">
+          <img loading="lazy" src="medias/fig.test_visual.2.rgb.png" alt="RGB image">
+          <img loading="lazy" src="medias/fig.test_visual.2.rgb.cd.png" alt="Predicted change map">
+
+          <div class="sep">Absolute Error</div>
+          <div class="hdr">VGGT</div><div class="hdr">VGGT (flow match)</div><div class="hdr">MapAny</div><div class="hdr">MapAny (flow match)</div>
+          <img loading="lazy" src="medias/fig.test_visual.2.vggt.bef.m.png" alt="VGGT absolute error before refinement">
+          <img loading="lazy" src="medias/fig.test_visual.2.vggt.aft.m.png" alt="VGGT absolute error after flow matching">
+          <img loading="lazy" src="medias/fig.test_visual.2.mapany.bef.m.png" alt="MapAny absolute error before refinement">
+          <img loading="lazy" src="medias/fig.test_visual.2.mapany.aft.m.png" alt="MapAny absolute error after flow matching">
+
+          <div class="sep">Relative Error</div>
+          <div class="hdr">VGGT</div><div class="hdr">VGGT (flow match)</div><div class="hdr">MapAny</div><div class="hdr">MapAny (flow match)</div>
+          <img loading="lazy" src="medias/fig.test_visual.2.vggt.rel.bef.m.png" alt="VGGT relative error before refinement">
+          <img loading="lazy" src="medias/fig.test_visual.2.vggt.rel.aft.png" alt="VGGT relative error after flow matching">
+          <img loading="lazy" src="medias/fig.test_visual.2.mapany.rel.bef.png" alt="MapAny relative error before refinement">
+          <img loading="lazy" src="medias/fig.test_visual.2.mapany.rel.aft.png" alt="MapAny relative error after flow matching">
+        </div>
+      </div>
+      <p class="fig-caption">VGGT vs. MapAny. Errors are drawn as lines coloured by distance. After refinement,
+        MapAny points have lower absolute error, but the wall on the left splits into layers.</p>
+    </div>
+  </section>
+
+  <!-- ===================== BibTeX ===================== -->
+  <section class="section" id="BibTeX">
+    <div class="container is-max-desktop content">
+      <div class="bibtex-header">
+        <h2 class="title">BibTeX</h2>
+        <button class="copy-bibtex-btn" onclick="copyBibTeX()" title="Copy BibTeX to clipboard">
+          <i class="fas fa-copy"></i> <span class="copy-text">Copy</span>
+        </button>
+      </div>
+      <pre id="bibtex-code"><code>@misc{DetectThenRefine,
+      title={Detect Then Refine: Image-Derived Geometry for LiDAR Map Updating},
+      author={Chad Lin and Tat-Jun Chin and Sourav Garg and Feras Dayoub},
+      year={2026},
+      eprint={2612.00927},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2612.00927},
+}</code></pre>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="columns is-centered">
+        <div class="column is-8">
+          <div class="content">
+            <p>
+              This page was built using the <a href="https://github.com/eliahuhorwitz/Academic-project-page-template"
+                target="_blank">Academic Project Page Template</a>, which was adopted from the
+              <a href="https://nerfies.github.io" target="_blank">Nerfies</a> project page.
+              This website is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank">Creative Commons Attribution-ShareAlike 4.0 International License</a>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="pcd_viewer.js"></script>
+
+</body>
+
+</html>
